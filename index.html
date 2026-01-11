@@ -1,0 +1,770 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>3D Sinfxona Simulyatori - Pro Versiya</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+        body { margin: 0; overflow: hidden; font-family: 'Inter', sans-serif; touch-action: none; background: #000; }
+        #ui-layer { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; }
+        .glass-panel { pointer-events: auto; background: rgba(15, 23, 42, 0.85); backdrop-filter: blur(8px); color: white; padding: 12px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.06); }
+        .btn { pointer-events: auto; background: #1f2937; border: 1px solid rgba(255,255,255,0.06); color: white; padding: 8px 10px; border-radius: 8px; cursor: pointer; margin-right:6px; }
+        #timer-display { position: absolute; top: 20px; left: 50%; transform: translateX(-50%); text-align: center; width: 220px; }
+        #teacher-controls { position: absolute; top: 16px; right: 16px; pointer-events: auto; display:flex; gap:8px; align-items:center; }
+        #mobile-controls { position: absolute; bottom: 30px; left: 30px; width: 130px; height: 130px; background: rgba(255,255,255,0.05); border: 2px solid rgba(255,255,255,0.1); border-radius: 50%; pointer-events: auto; display: none; }
+        #joystick-knob { position: absolute; top: 50%; left: 50%; width: 45px; height: 45px; background: white; border-radius: 50%; transform: translate(-50%, -50%); box-shadow: 0 0 15px rgba(255,255,255,0.3); }
+        #action-buttons { position: absolute; bottom: 30px; right: 30px; display: none; pointer-events: auto; flex-direction: column; gap: 15px; }
+        .action-btn { width: 65px; height: 65px; background: rgba(30, 41, 59, 0.85); color: white; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 24px; border: 2px solid rgba(255,255,255,0.12); box-shadow: 0 4px 10px rgba(0,0,0,0.3); cursor: pointer; }
+        #crosshair { position: absolute; top: 50%; left: 50%; width: 4px; height: 4px; background: white; border-radius: 50%; transform: translate(-50%, -50%); opacity: 0.8; box-shadow: 0 0 5px white; }
+        #interaction-prompt { position: absolute; top: 55%; left: 50%; transform: translate(-50%, -50%); color: #10b981; font-weight: bold; display: none; text-align: center; background: rgba(0,0,0,0.5); padding: 5px 15px; border-radius: 20px; }
+        #command-menu { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background: #0f172a; padding: 20px; border-radius: 14px; border: 2px solid #3b82f6; display: none; pointer-events: auto; min-width: 300px; box-shadow: 0 0 30px rgba(59, 130, 246, 0.25); }
+        .cmd-btn { width: 100%; padding: 12px; margin: 6px 0; background: #1e293b; color: white; border-radius: 10px; text-align: left; transition: 0.2s; border: 1px solid rgba(255,255,255,0.06); cursor: pointer; }
+        .cmd-btn:hover { background: #3b82f6; transform: scale(1.01); }
+        #achievement-popup { position: absolute; top: 20px; right: -350px; width: 300px; background: linear-gradient(135deg, #f59e0b, #d97706); color: white; padding: 15px; border-radius: 12px; box-shadow: 0 10px 25px rgba(0,0,0,0.4); transition: right 0.5s cubic-bezier(.23,1,.32,1); pointer-events: auto; z-index: 100; }
+        #achievement-popup.show { right: 20px; }
+        #speech-bubbles { position: absolute; left: 0; top: 0; pointer-events: none; width: 100%; height: 100%; }
+        .bubble { position: absolute; pointer-events: auto; background: rgba(255,255,255,0.95); color: #111827; padding: 6px 10px; border-radius: 10px; font-weight: 700; transform: translate(-50%, -160%); white-space: nowrap; box-shadow: 0 6px 18px rgba(0,0,0,0.4); }
+        #grade-modal { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); background: #081026; color: white; padding: 18px; border-radius: 12px; border: 2px solid rgba(255,255,255,0.06); z-index: 200; pointer-events: auto; display: none; min-width: 260px; }
+        #grade-modal .grade-btn { margin:6px; padding:8px 12px; border-radius:8px; background:#0f172a; border:1px solid rgba(255,255,255,0.06); cursor:pointer; color:white; }
+        #board-input { position: absolute; left: 50%; top: 70px; transform: translateX(-50%); display:none; pointer-events:auto; z-index:210; background:#0b1220; padding:10px; border-radius:8px; border:1px solid rgba(255,255,255,0.06); color:white; }
+        @media (pointer: coarse) { #mobile-controls, #action-buttons { display: flex; } }
+    </style>
+</head>
+<body>
+    <div id="ui-layer">
+        <div class="absolute top-4 left-4 glass-panel space-y-2 min-w-[200px]">
+            <div class="text-blue-400 font-black text-lg border-b border-white/10 pb-1 italic">USTOZ PRO</div>
+            <div class="flex justify-between"><span>Obro':</span> <span id="val-respect" class="text-yellow-400 font-bold">50</span></div>
+            <div class="flex justify-between"><span>Intizom:</span> <span id="val-discipline" class="text-emerald-400 font-bold">70%</span></div>
+            <div class="pt-1 text-[10px] text-gray-400 uppercase tracking-tighter">Yutuqlar: <span id="val-achievements" class="text-white">0/7</span></div>
+        </div>
+
+        <div id="timer-display" class="glass-panel py-2">
+            <div id="lesson-phase" class="text-[10px] uppercase tracking-widest text-blue-300">Mavzu: Geometriya</div>
+            <div id="clock-text" class="text-2xl font-mono font-bold">15:00</div>
+        </div>
+
+        <div id="teacher-controls">
+            <button id="assign-homework" class="btn">Vazifa bering</button>
+            <button id="collect-homework" class="btn">Toplang</button>
+            <button id="write-board-btn" class="btn">Doskaga yoz</button>
+        </div>
+
+        <div id="achievement-popup">
+            <div class="flex items-center gap-4">
+                <div class="text-3xl">🌟</div>
+                <div>
+                    <div class="font-black text-sm uppercase">Yangi Yutuq!</div>
+                    <div id="achievement-text" class="text-xs opacity-90">Mukofot berildi</div>
+                </div>
+            </div>
+        </div>
+
+        <div id="crosshair"></div>
+        <div id="interaction-prompt">MULOQOT [E]</div>
+        <div id="mobile-controls"><div id="joystick-knob"></div></div>
+        <div id="action-buttons">
+            <button class="action-btn" id="btn-interact">🤝</button>
+            <button class="action-btn" id="btn-jump">🆙</button>
+        </div>
+
+        <div id="command-menu">
+            <h3 id="student-name" class="text-xl font-black text-white mb-3 border-b border-white/10 pb-2">O'quvchi</h3>
+            <button onclick="issueCommand('sit')" class="cmd-btn">🪑 Partangga o'tir</button>
+            <button onclick="issueCommand('clean')" class="cmd-btn">🧹 Doskani art</button>
+            <button onclick="issueCommand('hand')" class="cmd-btn">🙋 Qo'lingni ko'tar</button>
+            <button onclick="issueCommand('write')" class="cmd-btn">✍️ Doskaga yoz</button>
+            <button onclick="issueCommand('follow')" class="cmd-btn">🚶 Ortimdan yur</button>
+            <button onclick="closeMenu()" class="mt-4 text-gray-400 w-full text-center text-sm">Yopish [Esc]</button>
+        </div>
+
+        <div id="grade-modal">
+            <div id="grade-title" class="font-bold mb-2">Talaba: --</div>
+            <div>Bahoni tanlang:</div>
+            <div style="margin-top:8px;">
+                <button class="grade-btn" data-grade="5">5</button>
+                <button class="grade-btn" data-grade="4">4</button>
+                <button class="grade-btn" data-grade="3">3</button>
+                <button class="grade-btn" data-grade="2">2</button>
+                <button class="grade-btn" data-grade="1">1</button>
+                <button id="grade-cancel" class="grade-btn" style="background:#2b3440;">Bekor</button>
+            </div>
+        </div>
+
+        <div id="board-input" class="glass-panel">
+            <div style="margin-bottom:8px; font-weight:700;">Doskaga yozish</div>
+            <input id="board-text" style="width:360px; padding:8px; border-radius:6px; border:1px solid rgba(255,255,255,0.06); background:#071127; color:white;" placeholder="Matnni kiriting..." />
+            <div style="margin-top:8px;">
+                <button id="board-write-ok" class="btn">Yoz</button>
+                <button id="board-write-cancel" class="btn">Bekor</button>
+            </div>
+        </div>
+
+        <div id="speech-bubbles"></div>
+    </div>
+
+    <script>
+        // CORE
+        let scene, camera, renderer, clock;
+        let moveForward=false, moveBackward=false, moveLeft=false, moveRight=false;
+        let velocity = new THREE.Vector3();
+        let stats = { respect:50, discipline:70, achievements:0 };
+        let students = [];
+        let selectedStudent = null;
+        let isTouchDevice = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+        let lessonTime = 900;
+
+        // Board canvas texture
+        let boardCanvas, boardTexture, boardMesh;
+
+        const achievementsList = {
+            'first_talk': { name: "Muloqot Ustasi", done: false },
+            'command_master': { name: "Qattiqqo'l Ustoz", done: false, count: 0 },
+            'board_clean': { name: "Tozalik Intizomi", done: false },
+            'lesson_start': { name: "Dars Boshlandi", done: false },
+            'high_respect': { name: "Xalq Ardog'ida", done: false },
+            'homework_master': { name: "Vazifa Ustasi", done: false },
+            'collect_master': { name: "Tekshiruv Ustasi", done: false }
+        };
+
+        const studentNames = ["Ali", "Vali", "Gani", "Sardor", "Malika", "Zuhra", "Jasur", "Olima"];
+        const partaPositions = [];
+
+        // queue for grading
+        let gradingQueue = [];
+        let gradingInProgress = false;
+        let gradeTargetStudent = null;
+
+        const achievementPopup = () => document.getElementById('achievement-popup');
+        const speechContainer = () => document.getElementById('speech-bubbles');
+
+        function init() {
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x071127);
+            camera = new THREE.PerspectiveCamera(75, window.innerWidth/window.innerHeight, 0.1, 1000);
+            camera.position.set(0,1.7,12);
+            clock = new THREE.Clock();
+
+            const ambient = new THREE.AmbientLight(0xffffff, 0.5);
+            scene.add(ambient);
+
+            const light1 = new THREE.PointLight(0xffffff, 0.9, 40);
+            light1.position.set(0,8,0);
+            scene.add(light1);
+
+            createClassroom();
+            for(let i=0;i<8;i++) spawnStudent(i);
+
+            renderer = new THREE.WebGLRenderer({ antialias:true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+            document.body.appendChild(renderer.domElement);
+
+            setupBoardCanvas();
+            setupControls();
+            setupUIActions();
+            startLessonTimer();
+            animate();
+
+            setTimeout(()=> unlockAchievement('lesson_start'), 1800);
+        }
+
+        function createClassroom(){
+            // floor
+            const floor = new THREE.Mesh(new THREE.PlaneGeometry(100,100), new THREE.MeshPhongMaterial({ color:0x263245 }));
+            floor.rotation.x = -Math.PI/2; scene.add(floor);
+
+            // walls
+            const wallMat = new THREE.MeshPhongMaterial({ color: 0x8b9bb0 });
+            const backWall = new THREE.Mesh(new THREE.BoxGeometry(32,12,0.5), wallMat); backWall.position.set(0,6,-16); scene.add(backWall);
+            const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.5,12,32), wallMat); leftWall.position.set(-16,6,0); scene.add(leftWall);
+            const rightWall = new THREE.Mesh(new THREE.BoxGeometry(0.5,12,32), wallMat); rightWall.position.set(16,6,0); scene.add(rightWall);
+
+            // windows
+            for(let i=0;i<3;i++){
+                const win = new THREE.Mesh(new THREE.BoxGeometry(0.1,4,3), new THREE.MeshPhongMaterial({ color:0xbae6fd, emissive:0x38bdf8 }));
+                win.position.set(-15.7,5,-8 + (i*8));
+                scene.add(win);
+            }
+
+            // board with canvas texture
+            boardCanvas = document.createElement('canvas');
+            boardCanvas.width = 1024; boardCanvas.height = 512;
+            const ctx = boardCanvas.getContext('2d');
+            ctx.fillStyle = '#063a2c'; ctx.fillRect(0,0,boardCanvas.width, boardCanvas.height);
+            ctx.fillStyle = '#d7f5e9'; ctx.font = '40px sans-serif'; ctx.fillText('... Doska ...', 40, 80);
+
+            boardTexture = new THREE.CanvasTexture(boardCanvas);
+            const boardMaterial = new THREE.MeshPhongMaterial({ map: boardTexture });
+            boardMesh = new THREE.Mesh(new THREE.BoxGeometry(14,7,0.2), boardMaterial);
+            boardMesh.position.set(0,4.5,-15.7);
+            boardMesh.name = "doska";
+            scene.add(boardMesh);
+
+            // teacher table (desk)
+            createTable(0,0,-12,0x1e293b,3.5,1.2,1.5);
+
+            // student tables and chairs
+            let pIndex = 0;
+            for(let row=0;row<3;row++){
+                for(let col=0;col<3;col++){
+                    if(row===0 && col===1) continue;
+                    const x=(col-1)*7; const z=(row)*6 - 4;
+                    if(pIndex<8){
+                        createTable(x,0,z,0x475569,2.8,1.1,1.4);
+                        createChair(x,0,z+1.2);
+                        partaPositions.push(new THREE.Vector3(x,0,z+1.2));
+                        pIndex++;
+                    }
+                }
+            }
+        }
+
+        function createTable(x,y,z,color,w,h,d){
+            const g = new THREE.Group();
+            const top = new THREE.Mesh(new THREE.BoxGeometry(w,0.12,d), new THREE.MeshPhongMaterial({ color }));
+            top.position.y = h; g.add(top);
+            const legGeo = new THREE.BoxGeometry(0.12,h,0.12);
+            const legMat = new THREE.MeshPhongMaterial({ color:0x0f172a });
+            for(let i=0;i<4;i++){
+                const leg = new THREE.Mesh(legGeo,legMat);
+                leg.position.set((i<2?1:-1)*(w/2-0.1), h/2, (i%2==0?1:-1)*(d/2-0.1));
+                g.add(leg);
+            }
+            g.position.set(x,y,z); scene.add(g);
+        }
+
+        function createChair(x,y,z){
+            const c = new THREE.Group();
+            const seat = new THREE.Mesh(new THREE.BoxGeometry(0.9,0.1,0.9), new THREE.MeshPhongMaterial({ color:0x334155 }));
+            seat.position.y = 0.6; c.add(seat);
+            const back = new THREE.Mesh(new THREE.BoxGeometry(0.9,0.9,0.1), new THREE.MeshPhongMaterial({ color:0x334155 }));
+            back.position.set(0,1.1,0.45); c.add(back);
+            c.position.set(x,y,z); scene.add(c);
+        }
+
+        function spawnStudent(i){
+            const group = new THREE.Group();
+
+            const pantsMat = new THREE.MeshPhongMaterial({ color: 0x1e293b });
+            const shirtColor = Math.random()>0.5?0xffffff:0xbfdbfe;
+            const shirtMat = new THREE.MeshPhongMaterial({ color: shirtColor });
+            const skinMat = new THREE.MeshPhongMaterial({ color: 0xffdbac });
+
+            const leftLegGroup = new THREE.Group(); leftLegGroup.position.set(-0.14,0.8,0);
+            const leftLeg = new THREE.Mesh(new THREE.BoxGeometry(0.18,0.8,0.18), pantsMat); leftLeg.position.y = -0.4; leftLegGroup.add(leftLeg); group.add(leftLegGroup);
+            const rightLegGroup = new THREE.Group(); rightLegGroup.position.set(0.14,0.8,0);
+            const rightLeg = new THREE.Mesh(new THREE.BoxGeometry(0.18,0.8,0.18), pantsMat); rightLeg.position.y = -0.4; rightLegGroup.add(rightLeg); group.add(rightLegGroup);
+
+            const torso = new THREE.Mesh(new THREE.BoxGeometry(0.6,0.7,0.35), shirtMat); torso.position.y = 1.15; group.add(torso);
+            const head = new THREE.Mesh(new THREE.SphereGeometry(0.28,16,16), skinMat); head.position.y = 1.85; group.add(head);
+
+            const eyeMat = new THREE.MeshPhongMaterial({ color:0x0b1220 });
+            const leftEye = new THREE.Mesh(new THREE.SphereGeometry(0.05,8,8), eyeMat); leftEye.position.set(-0.08,1.9,0.24); group.add(leftEye);
+            const rightEye = new THREE.Mesh(new THREE.SphereGeometry(0.05,8,8), eyeMat); rightEye.position.set(0.08,1.9,0.24); group.add(rightEye);
+
+            const mouthGeo = new THREE.PlaneGeometry(0.16,0.06);
+            const mouthMat = new THREE.MeshBasicMaterial({ color:0x551a10 });
+            const mouth = new THREE.Mesh(mouthGeo, mouthMat); mouth.position.set(0,1.78,0.26); group.add(mouth);
+
+            const leftArmGroup = new THREE.Group(); leftArmGroup.position.set(-0.45,1.45,0);
+            const leftArm = new THREE.Mesh(new THREE.BoxGeometry(0.13,0.56,0.13), skinMat); leftArm.position.y = -0.28; leftArmGroup.add(leftArm); group.add(leftArmGroup);
+            const rightArmGroup = new THREE.Group(); rightArmGroup.position.set(0.45,1.45,0);
+            const rightArm = new THREE.Mesh(new THREE.BoxGeometry(0.13,0.56,0.13), skinMat); rightArm.position.y = -0.28; rightArmGroup.add(rightArm); group.add(rightArmGroup);
+
+            const startX = (Math.random()-0.5)*20;
+            const startZ = (Math.random()-0.5)*10 + 5;
+            group.position.set(startX,0,startZ);
+            scene.add(group);
+
+            const bubble = document.createElement('div'); bubble.className = 'bubble'; bubble.style.display='none';
+            speechContainer().appendChild(bubble);
+
+            students.push({
+                mesh: group,
+                torso, head,
+                eyes: { l: leftEye, r: rightEye },
+                mouth,
+                arms: { lGroup: leftArmGroup, rGroup: rightArmGroup, l: leftArm, r: rightArm },
+                legs: { lGroup: leftLegGroup, rGroup: rightLegGroup },
+                bubbleEl: bubble,
+                name: studentNames[i],
+                state: 'walking',
+                targetPos: partaPositions[i] ? partaPositions[i].clone() : new THREE.Vector3(0,0,0),
+                homePos: partaPositions[i] ? partaPositions[i].clone() : new THREE.Vector3(0,0,0),
+                timer: 0,
+                homeworkDone: false,
+                homeworkText: '',
+                mood: 'neutral', // 'happy'|'sad'|'neutral'
+                pendingBoardText: '',
+                mouthTalkingUntil: 0
+            });
+        }
+
+        function setupBoardCanvas(){
+            window.writeOnBoard = function(text){
+                const ctx = boardCanvas.getContext('2d');
+                ctx.fillStyle = '#063a2c'; ctx.fillRect(0,0,boardCanvas.width,boardCanvas.height);
+                ctx.fillStyle = '#d7f5e9'; ctx.font = '48px sans-serif';
+                const lines = text.split('\n');
+                for(let i=0;i<lines.length;i++){
+                    const y = 80 + i*60;
+                    ctx.fillText(lines[i], 20, y);
+                }
+                boardTexture.needsUpdate = true;
+            };
+        }
+
+        function setupControls(){
+            document.addEventListener('keydown', (e)=> {
+                if(e.code==='KeyW') moveForward=true;
+                if(e.code==='KeyS') moveBackward=true;
+                if(e.code==='KeyA') moveLeft=true;
+                if(e.code==='KeyD') moveRight=true;
+                if(e.code==='KeyE') interact();
+                if(e.code==='Escape') closeMenu();
+            });
+            document.addEventListener('keyup', (e)=> {
+                if(e.code==='KeyW') moveForward=false;
+                if(e.code==='KeyS') moveBackward=false;
+                if(e.code==='KeyA') moveLeft=false;
+                if(e.code==='KeyD') moveRight=false;
+            });
+
+            document.addEventListener('mousemove', (e)=> {
+                if(document.pointerLockElement === document.body){
+                    camera.rotation.y -= e.movementX * 0.002;
+                    camera.rotation.x -= e.movementY * 0.002;
+                    camera.rotation.x = Math.max(-1.4, Math.min(1.4, camera.rotation.x));
+                }
+            });
+            document.addEventListener('mousedown', ()=> { if(!isTouchDevice) document.body.requestPointerLock(); });
+
+            document.getElementById('btn-interact').addEventListener('click', interact);
+            document.getElementById('btn-jump').addEventListener('click', ()=> { if(camera.position.y <= 1.71) velocity.y += 5.5; });
+        }
+
+        function setupUIActions(){
+            document.getElementById('assign-homework').addEventListener('click', ()=> {
+                const text = prompt('Vazifa matnini kiriting (masalan: 5 ta misol bajarilsin):', '5 ta misol yeching');
+                if(text){
+                    assignHomeworkToAll(text);
+                    showLocalMsg("Vazifa berildi: " + text);
+                }
+            });
+
+            document.getElementById('collect-homework').addEventListener('click', ()=> {
+                collectHomeworkToTeacher(); // summon students to current teacher (camera) position
+            });
+
+            document.getElementById('write-board-btn').addEventListener('click', ()=> {
+                const inputArea = document.getElementById('board-input');
+                inputArea.style.display = 'block';
+                document.getElementById('board-text').value = '';
+            });
+
+            document.getElementById('board-write-ok').addEventListener('click', ()=> {
+                const txt = document.getElementById('board-text').value;
+                if(txt.trim().length) {
+                    writeOnBoard(txt);
+                    showLocalMsg("Siz doskaga yozdingiz: " + txt);
+                }
+                document.getElementById('board-input').style.display='none';
+            });
+            document.getElementById('board-write-cancel').addEventListener('click', ()=> { document.getElementById('board-input').style.display='none'; });
+
+            document.querySelectorAll('#grade-modal .grade-btn').forEach(b => {
+                b.addEventListener('click', (ev)=>{
+                    const grade = parseInt(ev.currentTarget.dataset.grade || '0');
+                    if(grade>0 && gradeTargetStudent) {
+                        applyGrade(gradeTargetStudent, grade);
+                        closeGradeModal();
+                        gradingInProgress = false;
+                        processGradingQueue(); // proceed to next student
+                    } else if(ev.currentTarget.id === 'grade-cancel'){
+                        closeGradeModal();
+                        gradingInProgress = false;
+                        processGradingQueue();
+                    }
+                });
+            });
+        }
+
+        function assignHomeworkToAll(text){
+            students.forEach(s => {
+                s.homeworkText = text;
+                s.homeworkDone = false;
+                s.state = 'toDeskDoHomework';
+                s.targetPos = s.homePos.clone();
+            });
+            unlockAchievement('homework_master');
+        }
+
+        // NEW: collect to teacher (camera) — students will come to teacher position at time of call
+        function collectHomeworkToTeacher(){
+            // capture teacher (camera) position at time of call
+            const teacherPos = new THREE.Vector3(camera.position.x, 0, camera.position.z);
+            // build queue: all students (prefer those who completed first)
+            const done = students.filter(s => s.homeworkDone);
+            const notDone = students.filter(s => !s.homeworkDone);
+            const order = done.concat(notDone); // done first
+            gradingQueue = [];
+            order.forEach((s, idx) => {
+                // set target slightly offset so they don't overlap (offset in circle around teacherPos)
+                const angle = idx * (Math.PI * 2 / Math.max(6, order.length));
+                const radius = 1.1 + (Math.floor(idx/6) * 0.5);
+                const offset = new THREE.Vector3(Math.cos(angle)*radius, 0, Math.sin(angle)*radius);
+                s.targetPos = teacherPos.clone().add(offset);
+                s.state = 'approachTeacher';
+                gradingQueue.push(s);
+            });
+            showLocalMsg("Talabalar ustozga kelmoqda...");
+            unlockAchievement('collect_master');
+            // start processing queue when they arrive
+            processGradingQueue();
+        }
+
+        // Process grading queue: open modal for first student who is close enough
+        function processGradingQueue(){
+            if(gradingInProgress) return;
+            // find first student in queue who is within presenting distance
+            for(let i=0;i<gradingQueue.length;i++){
+                const s = gradingQueue[i];
+                if(!s) continue;
+                const dist = s.mesh.position.distanceTo(new THREE.Vector3(camera.position.x, s.mesh.position.y, camera.position.z));
+                if(dist < 1.6){
+                    // present now
+                    gradingInProgress = true;
+                    gradeTargetStudent = s;
+                    // show bubble and play speech
+                    const msg = s.homeworkDone ? ("Vazifam: " + (s.homeworkText||'—')) : ("Vazifa yo'q");
+                    s.bubbleEl.innerText = msg; s.bubbleEl.style.display='block';
+                    setTimeout(()=> s.bubbleEl.style.display='none', 3000);
+                    if(s.homeworkDone) speakUz(s.name + " vazifani topshirdi.");
+                    else speakUz(s.name + " vazifani bajarmagan.");
+                    // open grade modal for teacher to grade this student
+                    openGradeModalFor(s);
+                    // remove from queue (it will be handled and then student sent away)
+                    gradingQueue.splice(i,1);
+                    return;
+                }
+            }
+            // if none close enough, check again later (animate loop continues)
+        }
+
+        // Speech helper (Uzbek)
+        function speakUz(text){
+            try {
+                const u = new SpeechSynthesisUtterance(text);
+                u.lang = 'uz-UZ';
+                u.rate = 1.0;
+                speechSynthesis.speak(u);
+            } catch(e){ console.warn('TTS not available', e); }
+        }
+
+        function startLessonTimer(){
+            setInterval(()=> {
+                if(lessonTime>0){
+                    lessonTime--;
+                    const m = Math.floor(lessonTime/60); const s = lessonTime%60;
+                    document.getElementById('clock-text').innerText = `${m.toString().padStart(2,'0')}:${s.toString().padStart(2,'0')}`;
+                    if(lessonTime===600) document.getElementById('lesson-phase').innerText = "Vazifa: Savol-javob";
+                    if(lessonTime===100) document.getElementById('lesson-phase').innerText = "Vazifa: Yakunlash";
+                }
+            },1000);
+        }
+
+        function unlockAchievement(id){
+            if(achievementsList[id] && !achievementsList[id].done){
+                achievementsList[id].done = true; stats.achievements++;
+                document.getElementById('val-achievements').innerText = `${stats.achievements}/7`;
+                const popup = achievementPopup();
+                document.getElementById('achievement-text').innerText = achievementsList[id].name;
+                popup.classList.add('show');
+                setTimeout(()=> popup.classList.remove('show'),3800);
+            }
+        }
+
+        // Interaction: if looking at student -> open command menu, else if looking at board -> open teacher write input
+        function interact(){
+            if(selectedStudent){
+                if(!isTouchDevice) document.exitPointerLock();
+                document.getElementById('command-menu').style.display = 'block';
+                document.getElementById('student-name').innerText = selectedStudent.name;
+                unlockAchievement('first_talk');
+            } else {
+                // raycast for board
+                const dir = new THREE.Vector3(); camera.getWorldDirection(dir);
+                const ray = new THREE.Raycaster(camera.position, dir);
+                const intersects = ray.intersectObjects([boardMesh]);
+                if(intersects.length && intersects[0].distance < 5){
+                    // open board input as teacher
+                    document.getElementById('board-input').style.display = 'block';
+                    document.getElementById('board-text').value = '';
+                }
+            }
+        }
+        function closeMenu(){ document.getElementById('command-menu').style.display='none'; }
+
+        function issueCommand(type){
+            if(!selectedStudent) return;
+            const s = selectedStudent;
+            closeMenu();
+            if(type === 'sit'){ s.targetPos.copy(s.homePos); s.state='sit'; sayStudent(s, "Partamga o'tirdim, ustoz!"); }
+            else if(type === 'clean'){ s.targetPos.set(0,0,-14.5); s.state='clean'; sayStudent(s, "Doskani artaman, ustoz!"); unlockAchievement('board_clean'); }
+            else if(type === 'hand'){ s.state='hand'; s.timer = 5; sayStudent(s, "Qo'limni ko'tardim!"); }
+            else if(type === 'write'){
+                const text = prompt("Doskaga nima yozsin (qisqa matn)?", "Salom, ustoz!");
+                if(text){ s.state='toBoardWrite'; s.pendingBoardText = text; }
+            } else if(type === 'follow'){ s.state='follow'; sayStudent(s, "Ortingizdan kelaman, ustoz!"); }
+            stats.respect += 2; stats.discipline += 1; updateUI();
+            achievementsList.command_master.count = (achievementsList.command_master.count||0)+1;
+            if(achievementsList.command_master.count>=5) unlockAchievement('command_master');
+        }
+
+        function sayStudent(s, text){
+            s.bubbleEl.innerText = text; s.bubbleEl.style.display='block';
+            setTimeout(()=> s.bubbleEl.style.display='none', 3500);
+            speakUz(text);
+            s.mouthTalkingUntil = Date.now() + 2200;
+        }
+
+        function updateUI(){
+            document.getElementById('val-respect').innerText = stats.respect;
+            document.getElementById('val-discipline').innerText = stats.discipline + "%";
+        }
+
+        function showLocalMsg(text){
+            const el = document.createElement('div');
+            el.className = "fixed bottom-28 left-1/2 -translate-x-1/2 bg-blue-600 text-white px-6 py-2 rounded-2xl font-black z-50 shadow-2xl border-2 border-white/20";
+            el.innerText = text; document.body.appendChild(el);
+            setTimeout(()=> el.remove(), 3000);
+        }
+
+        // Grading flow
+        function openGradeModalFor(student){
+            gradeTargetStudent = student;
+            document.getElementById('grade-title').innerText = "Talaba: " + student.name;
+            document.getElementById('grade-modal').style.display = 'block';
+        }
+        function closeGradeModal(){ document.getElementById('grade-modal').style.display='none'; gradeTargetStudent=null; }
+
+        function applyGrade(student, grade){
+            if(grade>=4){
+                student.mood = 'happy'; student.bubbleEl.innerText = "Yaxshi! " + grade; student.bubbleEl.style.display='block';
+                speakUz(student.name + " rahmat, men xursandman!");
+            } else if(grade<=2){
+                student.mood = 'sad'; student.bubbleEl.innerText = "Hafa... " + grade; student.bubbleEl.style.display='block';
+                speakUz(student.name + " xafa bo'ldi...");
+            } else {
+                student.mood = 'neutral'; student.bubbleEl.innerText = "Mayli: " + grade; student.bubbleEl.style.display='block';
+                speakUz(student.name + " mayli.");
+            }
+            setTimeout(()=> student.bubbleEl.style.display='none', 3000);
+            if(grade>=4) stats.respect += 3; else if(grade<=2) stats.respect -= 2;
+            updateUI();
+
+            // after grading, student goes back to seat
+            student.targetPos.copy(student.homePos);
+            student.state = 'walking';
+        }
+
+        // When student reaches teacher (not used for queue; queue logic calls modal)
+        function onStudentReachedTeacher(s){
+            openGradeModalFor(s);
+            s.homeworkDone = false; s.homeworkText = '';
+        }
+
+        function animate(){
+            requestAnimationFrame(animate);
+            const delta = clock.getDelta();
+
+            // player physics
+            velocity.x -= velocity.x * 10.0 * delta;
+            velocity.z -= velocity.z * 10.0 * delta;
+            velocity.y -= 9.8 * 2.2 * delta;
+
+            const camDir = new THREE.Vector3(); camera.getWorldDirection(camDir);
+            const moveDir = new THREE.Vector3(camDir.x,0,camDir.z).normalize();
+            const sideDir = new THREE.Vector3().crossVectors(new THREE.Vector3(0,1,0), moveDir).normalize();
+            if(moveForward) velocity.z -= 45.0 * delta;
+            if(moveBackward) velocity.z += 45.0 * delta;
+            if(moveLeft) velocity.x -= 45.0 * delta;
+            if(moveRight) velocity.x += 45.0 * delta;
+
+            camera.position.addScaledVector(moveDir, -velocity.z * delta);
+            camera.position.addScaledVector(sideDir, velocity.x * delta);
+            camera.position.y += velocity.y * delta;
+            if(camera.position.y < 1.7) { camera.position.y = 1.7; velocity.y = 0; }
+            camera.position.x = Math.max(-15, Math.min(15, camera.position.x));
+            camera.position.z = Math.max(-15, Math.min(15, camera.position.z));
+
+            // student AI & animation
+            students.forEach(s => {
+                // mouth animation
+                if(s.mouthTalkingUntil && Date.now() < s.mouthTalkingUntil){
+                    const scaleY = 1 + Math.sin(Date.now()*0.02)*0.7;
+                    s.mouth.scale.y = scaleY;
+                } else {
+                    s.mouth.scale.y = 1;
+                }
+
+                // Movement & states, including 'approachTeacher' for collection
+                if(['approachTeacher','toDeskDoHomework','walking','sit','toBoardWrite','toTeacher','clean','follow'].includes(s.state)){
+                    const dist = s.mesh.position.distanceTo(s.targetPos);
+                    if(dist > 0.3){
+                        const dir = new THREE.Vector3().subVectors(s.targetPos, s.mesh.position).normalize();
+                        s.mesh.position.addScaledVector(dir, 2.0 * delta);
+                        // rotate only on Y towards target
+                        const dx = s.targetPos.x - s.mesh.position.x;
+                        const dz = s.targetPos.z - s.mesh.position.z;
+                        const ang = Math.atan2(dx, dz);
+                        s.mesh.rotation.y = THREE.MathUtils.lerp(s.mesh.rotation.y, ang, 0.18);
+
+                        // walk animation
+                        const time = Date.now() * 0.005;
+                        const swing = Math.sin(time * 6) * 0.7;
+                        s.arms.lGroup.rotation.x = swing * 0.25;
+                        s.arms.rGroup.rotation.x = -swing * 0.25;
+                        s.legs.lGroup.rotation.x = -swing * 0.35;
+                        s.legs.rGroup.rotation.x = swing * 0.35;
+                        s.torso.position.y = 1.15 + Math.abs(Math.sin(time*3))*0.02;
+                        s.mesh.position.y = Math.abs(Math.sin(time*3)) * 0.02;
+                    } else {
+                        // reached target
+                        if(s.state === 'toDeskDoHomework'){
+                            s.state = 'doingHomework'; s.timer = 2 + Math.random()*4;
+                        } else if(s.state === 'doingHomework'){
+                            s.timer -= delta;
+                            if(s.timer <= 0){
+                                s.homeworkDone = true; s.state = 'idle';
+                                s.bubbleEl.innerText = "Vazifam tayyor!"; s.bubbleEl.style.display = 'block';
+                                setTimeout(()=> s.bubbleEl.style.display='none', 2500);
+                                speakUz(s.name + " vazifani bajardi!");
+                            }
+                        } else if(s.state === 'toBoardWrite'){
+                            if(s.pendingBoardText){
+                                writeOnBoard(s.pendingBoardText);
+                                s.bubbleEl.innerText = "Men yozdim: " + s.pendingBoardText;
+                                s.bubbleEl.style.display='block';
+                                setTimeout(()=> s.bubbleEl.style.display='none', 3500);
+                                speakUz(s.name + " doskaga yozdi.");
+                            }
+                            s.pendingBoardText = '';
+                            s.state = 'idle';
+                        } else if(s.state === 'toTeacher'){
+                            onStudentReachedTeacher(s); s.state = 'idle';
+                        } else if(s.state === 'clean'){
+                            s.arms.rGroup.rotation.x = Math.sin(Date.now()*0.01)*1.6; s.state = 'idle';
+                        } else {
+                            s.state = 'idle';
+                        }
+                        // reset anims
+                        s.arms.lGroup.rotation.x = 0; s.arms.rGroup.rotation.x = 0;
+                        s.legs.lGroup.rotation.x = 0; s.legs.rGroup.rotation.x = 0;
+                        s.torso.position.y = 1.15; s.mesh.position.y = 0;
+                    }
+                } else if(s.state === 'hand'){
+                    s.arms.rGroup.rotation.z = -0.8;
+                    s.timer -= delta;
+                    if(s.timer <= 0){ s.arms.rGroup.rotation.z = 0; s.state = 'idle'; }
+                } else if(s.state === 'follow'){
+                    const dist = s.mesh.position.distanceTo(camera.position);
+                    if(dist > 2.8){
+                        const dir = new THREE.Vector3().subVectors(camera.position, s.mesh.position).normalize();
+                        s.mesh.position.addScaledVector(dir, 2.4 * delta);
+                        s.mesh.lookAt(camera.position.x, s.mesh.position.y, camera.position.z);
+                    }
+                } else if(s.state === 'idle'){
+                    const time = Date.now() * 0.002;
+                    const idleSwing = Math.sin(time) * 0.06;
+                    s.arms.lGroup.rotation.x = idleSwing * 0.5;
+                    s.arms.rGroup.rotation.x = -idleSwing * 0.5;
+                    s.legs.lGroup.rotation.x = idleSwing * 0.03;
+                    s.legs.rGroup.rotation.x = -idleSwing * 0.03;
+                    s.torso.position.y = 1.15 + Math.abs(Math.sin(time*0.6)) * 0.01;
+                    s.mesh.position.y = 0;
+                }
+
+                // mood tint
+                if(s.mood==='happy') s.torso.material.color.set(0xcff7d4);
+                else if(s.mood==='sad') s.torso.material.color.set(0xbfc8ff);
+                else s.torso.material.color.set(0xffffff);
+
+                // bubble position update
+                if(s.bubbleEl && s.bubbleEl.style.display !== 'none'){
+                    const pos = s.mesh.position.clone(); pos.y += 2.1;
+                    const screenPos = toScreenPosition(pos, camera, renderer);
+                    s.bubbleEl.style.left = screenPos.x + 'px';
+                    s.bubbleEl.style.top = screenPos.y + 'px';
+                }
+            });
+
+            // grading queue processor: try to present next if someone is close
+            if(!gradingInProgress && gradingQueue.length > 0){
+                // call processGradingQueue — it will set gradingInProgress true and open modal
+                processGradingQueue();
+            }
+
+            // update selectedStudent by raycasting eye direction (player look)
+            let found = null;
+            students.forEach(s => {
+                if(camera.position.distanceTo(s.mesh.position) < 4.5){
+                    const dirTo = new THREE.Vector3().subVectors(s.mesh.position, camera.position).normalize();
+                    const viewDir = new THREE.Vector3(); camera.getWorldDirection(viewDir);
+                    if(dirTo.dot(viewDir) > 0.85) found = s;
+                }
+            });
+            selectedStudent = found;
+            document.getElementById('interaction-prompt').style.display = found ? 'block' : 'none';
+
+            renderer.render(scene, camera);
+        }
+
+        // toScreenPosition helper
+        function toScreenPosition(pos, camera, renderer){
+            const vector = pos.clone().project(camera);
+            const x = (vector.x + 1)/2 * renderer.domElement.clientWidth;
+            const y = (-vector.y + 1)/2 * renderer.domElement.clientHeight;
+            return { x, y };
+        }
+
+        // grade modal click on bubble to grade
+        document.addEventListener('click', (e)=>{
+            const el = e.target;
+            if(el && el.classList && el.classList.contains('bubble')){
+                const idx = Array.from(document.querySelectorAll('.bubble')).indexOf(el);
+                if(idx >= 0 && students[idx]) openGradeModalFor(students[idx]);
+            }
+        });
+
+        // safe fallback for writeOnBoard
+        if(!window.writeOnBoard) window.writeOnBoard = function(t){ 
+            if(boardCanvas){
+                const ctx = boardCanvas.getContext('2d');
+                ctx.fillStyle='#063a2c'; ctx.fillRect(0,0,boardCanvas.width,boardCanvas.height);
+                ctx.fillStyle='#d7f5e9'; ctx.font='48px sans-serif';
+                const lines = t.split('\n');
+                for(let i=0;i<lines.length;i++){ ctx.fillText(lines[i], 20, 80 + i*60); }
+                boardTexture.needsUpdate = true;
+            } else console.log('board write: ', t); 
+        };
+
+        // small external helpers
+        function applyGradeExtern(studentName, grade){
+            const s = students.find(ss => ss.name === studentName);
+            if(s) applyGrade(s, grade);
+        }
+        window.__classroom = { students, applyGradeExtern, writeOnBoard, assignHomeworkToAll, collectHomeworkToTeacher: collectHomeworkToTeacher };
+
+        window.onload = init;
+        window.onresize = ()=> {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        };
+    </script>
+</body>
+</html>
